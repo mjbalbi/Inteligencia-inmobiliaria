@@ -1,12 +1,18 @@
 
-<!DOCTYPE html>
-<html lang="es">
-<head>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Inteligencia Inmobiliaria</title>
-</head>
-<body>
-<h1>Inteligencia Inmobiliaria</h1>
-<p>Mi primera aplicación inmobiliaria.</p>
-</body>
-</html>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Visor inmobiliario</title><style>
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,Arial;background:#f4f6f9;color:#172233}header{padding:14px 16px;background:#17365b;color:white}h1{font-size:19px;margin:0}small{opacity:.85}.controls{padding:12px;display:grid;gap:8px}input,button{font:inherit;border:1px solid #b9c5d2;border-radius:9px;padding:11px}button{background:#17365b;color:white;border:0;cursor:pointer}.line{display:flex;gap:8px}.line input{flex:1;min-width:0}.line button{white-space:nowrap}.switches{display:flex;gap:8px;flex-wrap:wrap}.switches button{background:#e1e8f0;color:#17365b}#map{height:47vh;min-height:280px;background:#dce6ee}#pano{height:34vh;min-height:230px;background:#dce6ee}.section{padding:8px 13px;background:white;font-weight:650}.status{padding:9px 13px;font-size:13px;color:#46566b}.hint{font-size:12px;color:#59677a;padding:10px 13px}#setup{background:#fff4d9;padding:12px}.hidden{display:none}label{display:flex;align-items:center;gap:6px}label input{width:17px;height:17px} </style></head><body>
+<header><h1>Visor inmobiliario</h1><small>Mapa · Satélite · Street View · ubicación editable</small></header>
+<div id="setup"><strong>Conectar Google Maps</strong><p style="margin:6px 0;color:#775000">Para usar Google Maps con una clave restringida por dominio, publicá este HTML en un sitio HTTPS autorizado. Abrirlo como archivo local puede dar error de autorización.</p><p style="margin:6px 0">Ingresá una clave de Google Maps restringida a este sitio. Activá Maps JavaScript API, Geocoding API y facturación en tu proyecto.</p><div class="line"><input id="key" placeholder="Clave API de Google Maps" type="password"><button id="connect">Conectar</button></div></div>
+<div class="controls"><div class="line"><input id="address" value="Darragueira 1139, Ituzaingó, Buenos Aires, Argentina" aria-label="Dirección"><button id="search">Buscar</button></div>
+<div class="switches"><button id="road">Calles</button><button id="sat">Satélite</button><button id="sv">Street View</button><label><input id="adjust" type="checkbox" checked> Ajustar punto</label></div></div>
+<div class="section">Mapa · aproximadamente cinco cuadras alrededor</div><div id="map"></div><div id="status" class="status">Esperando conexión a Google Maps.</div>
+<div class="section">Street View dentro de la aplicación</div><div id="pano"></div><div class="hint">Punto inicial: quinta casa desde Soler hacia Fragio, sobre la derecha. La ubicación se debe ajustar visualmente: no hay coordenadas verificadas de esa vivienda. Tocá el mapa para mover el marcador y actualizar Street View. Los límites de parcelas no están incluidos: requieren una capa catastral oficial.</div>
+<script>
+let map,marker,pano,geocoder,service,ready=false;
+const $=id=>document.getElementById(id),status=s=>$('status').textContent=s;
+$('connect').onclick=()=>{const key=$('key').value.trim();if(!key)return status('Ingresá una clave API válida.');const script=document.createElement('script');script.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(key)+'&libraries=geometry&callback=initMap';script.onerror=()=>status('No se pudo cargar Google Maps. Revisá la clave y la conexión.');window.gm_authFailure=()=>status('Google rechazó la clave API. Revisá facturación y restricciones.');document.head.appendChild(script)};
+window.initMap=()=>{ready=true;$('setup').classList.add('hidden');const center={lat:-34.66,lng:-58.67};map=new google.maps.Map($('map'),{center,zoom:17,mapTypeId:'roadmap',streetViewControl:false,mapTypeControl:false,fullscreenControl:false});marker=new google.maps.Marker({map,position:center,draggable:true,title:'Ubicación aproximada: ajustable'});pano=new google.maps.StreetViewPanorama($('pano'),{position:center,pov:{heading:0,pitch:0},zoom:1,addressControl:true,visible:true});geocoder=new google.maps.Geocoder();service=new google.maps.StreetViewService();map.addListener('click',e=>{if($('adjust').checked)place(e.latLng)});marker.addListener('dragend',()=>updateStreet(marker.getPosition()));$('search').onclick=search;$('road').onclick=()=>map.setMapTypeId('roadmap');$('sat').onclick=()=>map.setMapTypeId('hybrid');$('sv').onclick=()=>{$('pano').scrollIntoView({behavior:'smooth'})};search()};
+function search(){if(!ready)return status('Primero conectá Google Maps.');geocoder.geocode({address:$('address').value},(results,code)=>{if(code!=='OK'||!results.length)return status('No se encontró la dirección: '+code);let loc=results[0].geometry.location;map.setCenter(loc);map.setZoom(17);place(loc);status('Dirección aproximada: '+results[0].formatted_address+'. Ajustá el punto sobre la quinta casa desde Soler hacia Fragio.');})}
+function place(loc){marker.setPosition(loc);updateStreet(loc)}
+function updateStreet(loc){service.getPanorama({location:loc,radius:100,source:google.maps.StreetViewSource.OUTDOOR},(data,code)=>{if(code==='OK'){pano.setPano(data.location.pano);const heading=google.maps.geometry?.spherical?.computeHeading?.(data.location.latLng,loc)||0;pano.setPov({heading,pitch:0});pano.setVisible(true)}else{pano.setVisible(false);status('No hay Street View disponible cerca de este punto.')}})}
+</script></body></html>
